@@ -1,85 +1,86 @@
 # Windows Theme Toggle
 
-在 Windows 任务栏一键切换系统亮色 / 深色模式的小工具。**零第三方依赖、不常驻后台、不重启资源管理器。**
+One-click Light/Dark mode toggle pinned to your Windows taskbar.
 
-One-click Light/Dark mode toggle pinned to your Windows taskbar. Pure built-in Windows PowerShell 5.1, no tray process, no Explorer restart, no admin rights.
+Pure built-in Windows PowerShell 5.1. No third-party dependencies, no background process, no Explorer restart, no admin rights.
 
-## 为什么用它
+## Why this
 
-- **即时生效，连任务栏一起变色**：写入 `AppsUseLightTheme` 与 `SystemUsesLightTheme` 后广播 `WM_SETTINGCHANGE`（`lParam = "ImmersiveColorSet"`），不需要重启 Explorer，已打开的文件夹窗口也不会被关掉。
-- **零依赖**：只用 Windows 10 / 11 自带的 Windows PowerShell 5.1。不需要 PowerShell 7 (`pwsh`)、Python、VBScript 或管理员权限。
-- **不占后台**：点击运行完就退出，没有常驻托盘进程，平时也不占内存。
+- **Instant and complete, including the taskbar**: writes `AppsUseLightTheme` and `SystemUsesLightTheme`, then broadcasts `WM_SETTINGCHANGE` with `lParam = "ImmersiveColorSet"`. No Explorer restart, and your open File Explorer windows stay open.
+- **Zero dependencies**: uses the Windows PowerShell 5.1 that ships with Windows 10 / 11. No PowerShell 7 (`pwsh`), Python, VBScript, or elevation required.
+- **Runs and exits**: each click launches the script and finishes immediately. Nothing stays resident in memory.
 
-## 快速安装（固定到任务栏）
+## Install (pin to taskbar)
 
-在 PowerShell 里执行（或在仓库文件夹里右键 `Install.ps1` 用 PowerShell 运行）：
+Run in PowerShell from the repository root:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
 ```
 
-安装脚本会把文件复制到 `%LOCALAPPDATA%\ThemeToggle`（固定路径，避免桌面 OneDrive 同步或移动仓库导致快捷方式失效），并在桌面创建 `Toggle Theme.lnk`。
+The installer copies the script and icon to `%LOCALAPPDATA%\ThemeToggle` (a stable path, so moving the cloned repo or OneDrive Desktop sync won't break the shortcut) and creates `Toggle Theme.lnk` on your Desktop.
 
-然后手动做最后一步：
+One last step has to be done by hand (Windows 11 blocks programmatic taskbar pinning):
 
-> **右键桌面上的 `Toggle Theme.lnk` → 固定到任务栏**
+> **Right-click `Toggle Theme.lnk` on your Desktop → Pin to taskbar**
 
-（Windows 11 限制第三方程序自动固定到任务栏，所以这一步由你自己点一下最稳妥。）
-
-可选参数：
+Optional parameters:
 
 ```powershell
-# 同时放到开始菜单，并绑定快捷键 Ctrl+Alt+D
+# Also add a Start Menu shortcut and assign a keyboard shortcut (Ctrl+Alt+D)
 .\Install.ps1 -StartMenu -Hotkey "CTRL+ALT+D"
 ```
 
-## 手动安装（不用脚本）
+## Manual install (no installer script)
 
-1. 把 `src\Toggle-Theme.ps1` 放到一个固定目录，例如 `C:\Tools\Toggle-Theme.ps1`。
-2. 新建快捷方式，目标填：
+1. Copy `src\Toggle-Theme.ps1` to a stable folder, e.g. `C:\Tools\Toggle-Theme.ps1`.
+2. Create a shortcut with this target:
 
    ```
    C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Tools\Toggle-Theme.ps1"
    ```
-3. 快捷方式「属性 → 更改图标」选择 `assets\theme-toggle.ico`。
-4. 右键快捷方式 → 固定到任务栏。
+3. Right-click the shortcut → **Properties → Change Icon** → pick `assets\theme-toggle.ico`.
+4. Right-click the shortcut → **Pin to taskbar**.
 
-## 命令行用法
+## Command-line usage
 
 ```powershell
-# 切换
+# Toggle between light and dark
 powershell -NoProfile -ExecutionPolicy Bypass -File .\src\Toggle-Theme.ps1
-# 强制深色 / 强制浅色
+
+# Force a specific mode
 .\src\Toggle-Theme.ps1 -Mode Dark
 .\src\Toggle-Theme.ps1 -Mode Light
-# 查看当前状态
+
+# Show current state
 .\src\Toggle-Theme.ps1 -Status
 ```
 
-## 原理
+## How it works
 
-1. 修改注册表键 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`：
-   - `AppsUseLightTheme`：应用主题（1 亮 / 0 暗）
-   - `SystemUsesLightTheme`：系统界面主题，包括任务栏、开始菜单、操作中心
-2. 通过 `SendMessageTimeout` 向 `HWND_BROADCAST` 发送 `WM_SETTINGCHANGE (0x001A)`，`lParam` 为 `"ImmersiveColorSet"`。
-   - 只写注册表不广播：部分应用会变色，但 Windows 11 任务栏可能保留原配色。
-   - 只调用 `rundll32 user32.dll,UpdatePerUserSystemParameters`：实测在 Windows 11 上不足以刷新任务栏配色。
+1. Writes to `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`:
+   - `AppsUseLightTheme` — app theme (1 = light, 0 = dark)
+   - `SystemUsesLightTheme` — system UI theme (taskbar, Start menu, Action Center)
+2. Calls `SendMessageTimeout` to `HWND_BROADCAST` with `WM_SETTINGCHANGE (0x001A)` and `lParam = "ImmersiveColorSet"`.
 
-## 已知限制
+   - Writing the registry values alone updates most apps, but on Windows 11 the taskbar can keep the old color.
+   - Calling `rundll32 user32.dll,UpdatePerUserSystemParameters` alone was tested on Windows 11 and does not refresh the taskbar color. The `ImmersiveColorSet` broadcast does.
 
-- **任务栏图标是静态的**：图标固定为半黑半白圆，不会随亮暗状态自动变成太阳/月亮。任务栏固定的是快捷方式副本，自动换图标不可靠，故不做。
-- **已打开的文件夹窗口**：部分已打开的 File Explorer 窗口标题栏在 Windows 11 上不会立即重绘（这是 Windows 自身限制，微软 PowerToys Light Switch 也有同样表现）；新打开的窗口会正常应用新主题。第三方应用是否立即跟随取决于该应用自身实现。
-- **组策略**：如果电脑被域策略强制锁定主题或禁用脚本执行，命令行 `-ExecutionPolicy Bypass` 可能无法覆盖组策略。
+## Known limitations
 
-## 卸载
+- **Static taskbar icon**: the icon stays the half-dark/half-light circle rather than switching between sun and moon glyphs. Pinned taskbar shortcuts are cached copies, so reliable icon swapping isn't feasible without workarounds.
+- **Already-open File Explorer windows**: on Windows 11, title bars of File Explorer windows that are already open may not repaint immediately (a Windows limitation shared by Microsoft's own PowerToys Light Switch). Newly opened windows follow the new theme. Whether third-party apps repaint live depends on each app.
+- **Group Policy**: on domain-managed machines that enforce theme settings or restrict scripts, command-line `-ExecutionPolicy Bypass` may be overridden by policy.
 
-先右键任务栏图标选择「从任务栏取消固定」，然后运行：
+## Uninstall
+
+First right-click the taskbar icon and choose **Unpin from taskbar**, then run:
 
 ```powershell
 .\Uninstall.ps1
 ```
 
-它会删除桌面/开始菜单快捷方式与 `%LOCALAPPDATA%\ThemeToggle` 安装目录，不会改动注册表其他设置。
+It removes the Desktop/Start Menu shortcuts and the `%LOCALAPPDATA%\ThemeToggle` install folder, and leaves your current theme setting unchanged.
 
 ## License
 
